@@ -1,0 +1,42 @@
+{
+  "name": "calmspace-ts-server",
+  "version": "1.0.0",
+  "description": "",
+  "main": "app.js",
+  "scripts": {
+    "dev": "nodemon",
+    "build": "node --max-old-space-size=1024 ./node_modules/typescript/bin/tsc",
+    "start": "npm run build && node --max-old-space-size=1024 dist/app.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@typegoose/typegoose": "^12.14.0",
+    "@types/express": "^5.0.0",
+    "@types/socket.io": "^3.0.2",
+    "axios": "^1.10.0",
+    "bcryptjs": "^3.0.2",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-async-handler": "^1.2.0",
+    "jsonwebtoken": "^9.0.2",
+    "mongoose": "^8.13.2",
+    "nodemailer": "^6.10.1",
+    "nodemon": "^3.1.9",
+    "razorpay": "^2.9.6",
+    "ts-node": "^10.9.2",
+    "uuid": "^11.1.0"
+  },
+  "devDependencies": {
+    "@types/axios": "^0.9.36",
+    "@types/bcryptjs": "^3.0.0",
+    "@types/cors": "^2.8.17",
+    "@types/jsonwebtoken": "^9.0.9",
+    "@types/mongoose": "^5.11.97",
+    "@types/nodemailer": "^6.4.17",
+    "npm-force-resolutions": "^0.0.10",
+    "typescript": "^5.8.2"
+  }
+}
