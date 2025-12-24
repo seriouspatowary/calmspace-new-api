@@ -12,6 +12,7 @@ import progressBarRoutes from './routes/progressbar.route'
 import messageRoutes from './routes/message.route';
 import CommunityRoutes from './routes/comunity.route';
 import PaymentRoutes from './routes/payment.route'
+import LunaRoutes from './routes/luna.route'
   
 import {app, server} from './lib/socket'
 
@@ -44,6 +45,8 @@ app.use("/api/progress", progressBarRoutes)
 app.use("/api/message", messageRoutes)
 app.use("/api/comunity", CommunityRoutes)
 app.use("/api/payment", PaymentRoutes)
+app.use("/api/luna", LunaRoutes)
+
 
 server.listen(PORT, () => {
   console.log(`Server running on Port:${PORT}`);
