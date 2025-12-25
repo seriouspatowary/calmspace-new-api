@@ -54,8 +54,8 @@ export const getLunaChats = async (
     const userId = req.user?.id;
 
     const chats = await LunaModel.find({ userId })
-      .sort({ createdAt: -1 })
-      .populate({ path: "userId", select: "name pic" });
+      .select("userPrompt aiPrompt createdAt") // 👈 only these fields
+      .sort({ createdAt: -1 });
 
     res.status(200).json({
       status_code: 200,
