@@ -34,7 +34,7 @@ app.use(cors({
 }));
 
 app.get("/", (req, res) => {
-     res.send("Hello Calmspace Version 4.0")
+     res.send("Hello Calmspace Version 5.0")
 })
 app.use("/api/auth",authRoutes)
 app.use("/api/questions", QuestionRoutes);
