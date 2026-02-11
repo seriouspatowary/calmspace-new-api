@@ -5,6 +5,7 @@ import UserModel from "../models/User";
 import ScheduleMasterModel from "../models/ScheduleMaster";
 import VideoCallOrderModel from "../models/VideoCallOrder";
 import PaymentResponseModel from "../models/PaymentResponse";
+import BlockUserModel from "../models/BlockUser";
 
 interface AuthenticatedRequest extends Request {
   user?: {
@@ -133,24 +134,40 @@ export const toggleCounselorStatus = async (req: AuthenticatedRequest, res: Resp
 
 
 
-export const getAllcounselor = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+export const getAllcounselor = async (
+  req: AuthenticatedRequest,
+  res: Response
+): Promise<void> => {
   try {
+    const loginUserId = req.user?.id;
 
-    const loginUserId = req.user?.id
-    // i will check in Block schem that did i blocked any counselor, if yes than i will exclude
+    if (!loginUserId) {
+      res.status(401).json({ status_code: 401, message: "Unauthorized" });
+      return;
+    }
 
+    // ✅ Step 1: Get counselors I blocked
+    const blockedCounselors = await BlockUserModel.find({
+      blockedBy: loginUserId,
+      isBlocked: true,
+    }).select("blockUser");
 
+    const blockedIds = blockedCounselors.map((b) => b.blockUser.toString());
 
-    // Get pagination parameters with default values
+    // ✅ Pagination
     const page = parseInt(req.query.page as string) || 1;
     const limit = parseInt(req.query.limit as string) || 10;
     const skip = (page - 1) * limit;
 
-    // Total count for pagination metadata
-    const totalCount = await CounselorModel.countDocuments();
+    // ✅ Count excluding blocked counselors
+    const totalCount = await CounselorModel.countDocuments({
+      counselorId: { $nin: blockedIds },
+    });
 
-    // Fetch paginated counselors
-    const counselors = await CounselorModel.find()
+    // ✅ Fetch paginated counselors excluding blocked
+    const counselors = await CounselorModel.find({
+      counselorId: { $nin: blockedIds },
+    })
       .skip(skip)
       .limit(limit)
       .populate({
@@ -160,10 +177,10 @@ export const getAllcounselor = async (req: AuthenticatedRequest, res: Response):
       .populate("priceId")
       .lean();
 
-    // Fetch all schedules
+    // ✅ Fetch all schedules
     const schedules = await ScheduleMasterModel.find().lean();
 
-    // Create a map for quick lookup by userId
+    // Create map for quick lookup
     const scheduleMap = new Map(
       schedules.map((sched) => [sched.userId.toString(), sched])
     );
@@ -177,7 +194,7 @@ export const getAllcounselor = async (req: AuthenticatedRequest, res: Response):
       };
     });
 
-    // Respond with data and pagination info
+    // ✅ Respond
     res.status(200).json({
       data: enrichedCounselors,
       meta: {
@@ -195,6 +212,7 @@ export const getAllcounselor = async (req: AuthenticatedRequest, res: Response):
     });
   }
 };
+
 
 
 
@@ -220,20 +238,34 @@ export const getCounselorById  = async (req: AuthenticatedRequest, res: Response
 }
 
 
-export const getUserForSidebar = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+export const getUserForSidebar = async (
+  req: AuthenticatedRequest,
+  res: Response
+): Promise<void> => {
   try {
     const myId = req.user?.id;
-   // here also i will checked that- did I blocked any user if blocked exclude
-   
 
+    if (!myId) {
+      res.status(401).json({ message: "Unauthorized" });
+      return;
+    }
+
+    // ✅ Step 1: Get users I have blocked
+    const blockedUsers = await BlockUserModel.find({
+      blockedBy: myId,
+      isBlocked: true,
+    }).select("blockUser");
+
+    const blockedUserIds = blockedUsers.map(
+      (block) => block.blockUser.toString()
+    );
+
+    // ✅ Step 2: Get all messages where I am involved
     const messages = await MessageModel.find({
-      $or: [
-        { senderId: myId },
-        { receiverId: myId },
-      ]
+      $or: [{ senderId: myId }, { receiverId: myId }],
     });
 
-    // Step 2: Extract unique user IDs from messages
+    // ✅ Step 3: Extract unique user IDs
     const userIds = new Set<string>();
 
     messages.forEach((message) => {
@@ -245,18 +277,24 @@ export const getUserForSidebar = async (req: AuthenticatedRequest, res: Response
       }
     });
 
-    // Step 3: Fetch users from UserModel
+    // ✅ Step 4: Remove blocked users
+    blockedUserIds.forEach((id) => {
+      userIds.delete(id);
+    });
+
+    // ✅ Step 5: Fetch remaining users
     const users = await UserModel.find({
-      _id: { $in: Array.from(userIds) }
+      _id: { $in: Array.from(userIds) },
     }).select("-password");
 
     res.status(200).json(users);
 
   } catch (error) {
-    console.error('Error fetching users for sidebar:', error);
-    res.status(500).json({ message: 'Internal server error' });
+    console.error("Error fetching users for sidebar:", error);
+    res.status(500).json({ message: "Internal server error" });
   }
 };
+
 
 export const postAvailability = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
  try {
