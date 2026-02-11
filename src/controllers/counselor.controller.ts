@@ -13,6 +13,8 @@ interface AuthenticatedRequest extends Request {
   };
 }
 
+//
+
 
 export const updateInfo = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     const {
