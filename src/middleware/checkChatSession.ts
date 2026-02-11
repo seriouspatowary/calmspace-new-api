@@ -20,7 +20,6 @@ const checkChatAccess = async (req: AuthRequest, res: Response, next: NextFuncti
       return next();
     }
 
-
     const counselorId = req.params.id;
 
     if (!counselorId) {

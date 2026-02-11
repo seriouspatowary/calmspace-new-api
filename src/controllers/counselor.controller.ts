@@ -133,8 +133,14 @@ export const toggleCounselorStatus = async (req: AuthenticatedRequest, res: Resp
 
 
 
-export const getAllcounselor = async (req: Request, res: Response): Promise<void> => {
+export const getAllcounselor = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
+
+    const loginUserId = req.user?.id
+    // i will check in Block schem that did i blocked any counselor, if yes than i will exclude
+
+
+
     // Get pagination parameters with default values
     const page = parseInt(req.query.page as string) || 1;
     const limit = parseInt(req.query.limit as string) || 10;
@@ -217,6 +223,9 @@ export const getCounselorById  = async (req: AuthenticatedRequest, res: Response
 export const getUserForSidebar = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
     const myId = req.user?.id;
+   // here also i will checked that- did I blocked any user if blocked exclude
+   
+
     const messages = await MessageModel.find({
       $or: [
         { senderId: myId },
