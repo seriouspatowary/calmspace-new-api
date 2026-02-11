@@ -116,7 +116,7 @@ export const registerUser = async (req: Request, res: Response): Promise<void> =
 
     res.json({
       status_code: 201,
-      message: "You have registered successfully",
+      message: "You Have registered successfully",
     });
   } catch (error) {
     console.error("Error registering user:", error);
