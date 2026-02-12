@@ -5,8 +5,8 @@
   "main": "app.js",
   "scripts": {
     "dev": "nodemon",
-    "build": "node --max-old-space-size=2048 ./node_modules/typescript/bin/tsc",
-    "start": "npm run build && node --max-old-space-size=2048 dist/app.js"
+    "build": "node --max-old-space-size=1024 ./node_modules/typescript/bin/tsc",
+    "start": "npm run build && node --max-old-space-size=1024 dist/app.js"
   },
   "keywords": [],
   "author": "",
