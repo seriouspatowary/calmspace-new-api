@@ -1,5 +1,7 @@
 {
   "compilerOptions": {
+    "incremental": true,
+    "tsBuildInfoFile": "./.tsbuildinfo",
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
     "target": "ES6",
