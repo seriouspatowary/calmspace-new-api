@@ -136,97 +136,40 @@ export const toggleCounselorStatus = async (req: AuthenticatedRequest, res: Resp
 
 
 
-// export const getAllcounselor = async (
-//   req: AuthenticatedRequest,
-//   res: Response
-// ): Promise<void> => {
-//   try {
-//     const loginUserId = req.user?.id;
-
-//     if (!loginUserId) {
-//       res.status(401).json({ status_code: 401, message: "Unauthorized" });
-//       return;
-//     }
-
-//     // ✅ Step 1: Get counselors I blocked
-//     const blockedCounselors = await BlockUserModel.find({
-//       blockedBy: loginUserId,
-//       isBlocked: true,
-//     }).select("blockUser");
-
-//     const blockedIds = blockedCounselors.map((b) => b.blockUser.toString());
-
-//     // ✅ Pagination
-//     const page = parseInt(req.query.page as string) || 1;
-//     const limit = parseInt(req.query.limit as string) || 10;
-//     const skip = (page - 1) * limit;
-
-//     // ✅ Count excluding blocked counselors
-//     const totalCount = await CounselorModel.countDocuments({
-//       counselorId: { $nin: blockedIds },
-//     });
-
-//     // ✅ Fetch paginated counselors excluding blocked
-//     const counselors = await CounselorModel.find({
-//       counselorId: { $nin: blockedIds },
-//     })
-//       .skip(skip)
-//       .limit(limit)
-//       .populate({
-//         path: "counselorId",
-//         select: "-password",
-//       })
-//       .populate("priceId")
-//       .lean();
-
-//     // ✅ Fetch all schedules
-//     const schedules = await ScheduleMasterModel.find().lean();
-
-//     // Create map for quick lookup
-//     const scheduleMap = new Map(
-//       schedules.map((sched) => [sched.userId.toString(), sched])
-//     );
-
-//     // Attach schedule to each counselor
-//     const enrichedCounselors = counselors.map((counselor) => {
-//       const userId = counselor.counselorId?._id?.toString();
-//       return {
-//         ...counselor,
-//         schedule: userId ? scheduleMap.get(userId) || null : null,
-//       };
-//     });
-
-//     // ✅ Respond
-//     res.status(200).json({
-//       data: enrichedCounselors,
-//       meta: {
-//         total: totalCount,
-//         page,
-//         limit,
-//         totalPages: Math.ceil(totalCount / limit),
-//       },
-//     });
-//   } catch (error) {
-//     console.error("Error in getAllcounselor:", error);
-//     res.status(500).json({
-//       status_code: 500,
-//       message: "Internal Server Error",
-//     });
-//   }
-// };
-
-export const getAllcounselor = async (req: Request, res: Response): Promise<void> => {
+export const getAllcounselor = async (
+  req: AuthenticatedRequest,
+  res: Response
+): Promise<void> => {
   try {
-    // Get pagination parameters with default values
+    const loginUserId = req.user?.id;
+
+    if (!loginUserId) {
+      res.status(401).json({ status_code: 401, message: "Unauthorized" });
+      return;
+    }
+
+    // ✅ Step 1: Get counselors I blocked
+    const blockedCounselors = await BlockUserModel.find({
+      blockedBy: loginUserId,
+      isBlocked: true,
+    }).select("blockUser");
+
+    const blockedIds = blockedCounselors.map((b) => b.blockUser.toString());
+
+    // ✅ Pagination
     const page = parseInt(req.query.page as string) || 1;
     const limit = parseInt(req.query.limit as string) || 10;
     const skip = (page - 1) * limit;
 
-    // Total count for pagination metadata
-    const totalCount = await CounselorModel.countDocuments();
+    // ✅ Count excluding blocked counselors
+    const totalCount = await CounselorModel.countDocuments({
+      counselorId: { $nin: blockedIds },
+    });
 
-    // Fetch paginated counselors
-    const counselors = await CounselorModel.find()
+    // ✅ Fetch paginated counselors excluding blocked
+    const counselors = await CounselorModel.find({
+      counselorId: { $nin: blockedIds },
+    })
       .skip(skip)
       .limit(limit)
       .populate({
@@ -236,10 +179,10 @@ export const getAllcounselor = async (req: Request, res: Response): Promise<void
       .populate("priceId")
       .lean();
 
-    // Fetch all schedules
+    // ✅ Fetch all schedules
     const schedules = await ScheduleMasterModel.find().lean();
 
-    // Create a map for quick lookup by userId
+    // Create map for quick lookup
     const scheduleMap = new Map(
       schedules.map((sched) => [sched.userId.toString(), sched])
     );
@@ -253,7 +196,7 @@ export const getAllcounselor = async (req: Request, res: Response): Promise<void
       };
     });
 
-    // Respond with data and pagination info
+    // ✅ Respond
     res.status(200).json({
       data: enrichedCounselors,
       meta: {
@@ -271,6 +214,63 @@ export const getAllcounselor = async (req: Request, res: Response): Promise<void
     });
   }
 };
+
+// export const getAllcounselor = async (req: Request, res: Response): Promise<void> => {
+//   try {
+//     // Get pagination parameters with default values
+//     const page = parseInt(req.query.page as string) || 1;
+//     const limit = parseInt(req.query.limit as string) || 10;
+//     const skip = (page - 1) * limit;
+
+//     // Total count for pagination metadata
+//     const totalCount = await CounselorModel.countDocuments();
+
+//     // Fetch paginated counselors
+//     const counselors = await CounselorModel.find()
+//       .skip(skip)
+//       .limit(limit)
+//       .populate({
+//         path: "counselorId",
+//         select: "-password",
+//       })
+//       .populate("priceId")
+//       .lean();
+
+//     // Fetch all schedules
+//     const schedules = await ScheduleMasterModel.find().lean();
+
+//     // Create a map for quick lookup by userId
+//     const scheduleMap = new Map(
+//       schedules.map((sched) => [sched.userId.toString(), sched])
+//     );
+
+//     // Attach schedule to each counselor
+//     const enrichedCounselors = counselors.map((counselor) => {
+//       const userId = counselor.counselorId?._id?.toString();
+//       return {
+//         ...counselor,
+//         schedule: userId ? scheduleMap.get(userId) || null : null,
+//       };
+//     });
+
+//     // Respond with data and pagination info
+//     res.status(200).json({
+//       data: enrichedCounselors,
+//       meta: {
+//         total: totalCount,
+//         page,
+//         limit,
+//         totalPages: Math.ceil(totalCount / limit),
+//       },
+//     });
+//   } catch (error) {
+//     console.error("Error in getAllcounselor:", error);
+//     res.status(500).json({
+//       status_code: 500,
+//       message: "Internal Server Error",
+//     });
+//   }
+// };
 
 
 
