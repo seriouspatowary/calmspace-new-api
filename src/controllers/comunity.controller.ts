@@ -2,6 +2,7 @@ import { Request, Response } from "express";
 import PostModel from "../models/Comunity";
 import ReplyPostModel from "../models/ReplyPost";
 import ReactionModel from "../models/Reaction";
+import BlockPostModel from "../models/BlockPost";
 
 
 
@@ -37,20 +38,45 @@ export const sendPost = async (req: AuthenticatedRequest, res: Response): Promis
 
 
 
-export const getPost = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+
+export const getPost = async (
+  req: AuthenticatedRequest,
+  res: Response
+): Promise<void> => {
   try {
     const userId = req.user?.id;
 
-    const posts = await PostModel.find()
+    if (!userId) {
+      res.status(401).json({
+        status_code: 401,
+        message: "Unauthorized",
+      });
+      return;
+    }
+
+    // 🔴 Step 1: Get blocked users
+    const blockedUsers = await BlockPostModel.find({
+      blockBy: userId,
+      isBlocked: true,
+    }).select("blockUser -_id");
+
+    const blockedUserIds = blockedUsers.map(
+      (b) => b.blockUser.toString()
+    );
+
+    // 🔵 Step 2: Fetch posts excluding blocked users
+    const posts = await PostModel.find({
+      userId: { $nin: blockedUserIds },
+    })
       .sort({ createdAt: -1 })
       .populate({ path: "userId", select: "name pic" });
 
-    const postIds = posts.map(post => post._id);
+    const postIds = posts.map((post) => post._id);
 
-    // Step 1: Get total reaction count per post
+    // 🟢 Step 3: Reaction count aggregation
     const reactionCounts = await ReactionModel.aggregate([
       { $match: { postId: { $in: postIds } } },
-      { $group: { _id: "$postId", count: { $sum: 1 } } }
+      { $group: { _id: "$postId", count: { $sum: 1 } } },
     ]);
 
     const reactionMap = reactionCounts.reduce((acc, curr) => {
@@ -58,16 +84,18 @@ export const getPost = async (req: AuthenticatedRequest, res: Response): Promise
       return acc;
     }, {} as Record<string, number>);
 
-    // Step 2: Check which posts this user has liked
+    // 🟡 Step 4: Check which posts user liked
     const userReactions = await ReactionModel.find({
       postId: { $in: postIds },
       userId,
     }).select("postId -_id");
 
-    const userLikedPostIds = new Set(userReactions.map(r => r.postId.toString()));
+    const userLikedPostIds = new Set(
+      userReactions.map((r) => r.postId.toString())
+    );
 
-    // Step 3: Merge everything into final result
-    const postsWithReactions = posts.map(post => {
+    // 🟣 Step 5: Merge everything
+    const postsWithReactions = posts.map((post) => {
       const postIdStr = post._id.toString();
       return {
         ...post.toObject(),
@@ -77,7 +105,6 @@ export const getPost = async (req: AuthenticatedRequest, res: Response): Promise
     });
 
     res.status(200).json(postsWithReactions);
-
   } catch (error) {
     console.error("Error in getPost :", error);
     res.status(500).json({
