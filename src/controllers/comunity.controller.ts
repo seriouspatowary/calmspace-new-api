@@ -54,19 +54,19 @@ export const getPost = async (
       return;
     }
 
-    // 🔴 Step 1: Get blocked users
-    const blockedUsers = await BlockPostModel.find({
-      blockBy: userId,
-      isBlocked: true,
-    }).select("blockUser -_id");
+   // 🔴 Step 1: Get blocked posts (not users)
+     const blockedPosts = await BlockPostModel.find({
+        blockBy: userId,
+        isBlocked: true,
+      }).select("postId -_id");
 
-    const blockedUserIds = blockedUsers.map(
-      (b) => b.blockUser.toString()
-    );
+      const blockedPostIds = blockedPosts.map(
+        (b) => b.postId.toString()
+      );
 
     // 🔵 Step 2: Fetch posts excluding blocked users
     const posts = await PostModel.find({
-      userId: { $nin: blockedUserIds },
+      _id: { $nin: blockedPostIds },
     })
       .sort({ createdAt: -1 })
       .populate({ path: "userId", select: "name pic" });
