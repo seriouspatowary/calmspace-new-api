@@ -16,6 +16,9 @@ export const BlockUser = async (
     const blockedBy = req.user?.id;
     const { blockUser, reason } = req.body;
 
+    console.log("blockby:",blockedBy)
+    console.log("blockuser:",blockUser)
+
     if (!blockedBy) {
       res.status(401).json({
         status_code: 401,
