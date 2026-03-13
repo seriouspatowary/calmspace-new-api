@@ -1,5 +1,7 @@
 import { Request, Response } from "express";
 import BlockUserModel from "../models/BlockUser";
+import ReportUserModel from "../models/ReportUser";
+
 
 interface AuthenticatedRequest extends Request {
   user?: {
@@ -217,6 +219,83 @@ export const GetBlockedUsers = async (
 
   } catch (error) {
     console.error("Error in GetBlockedUsers:", error);
+    res.status(500).json({
+      status_code: 500,
+      message: "Internal Server Error",
+    });
+  }
+};
+
+
+
+
+export const reportUser = async (
+  req: AuthenticatedRequest,
+  res: Response
+): Promise<void> => {
+  try {
+    const reportBy = req.user?.id;
+    const { reportUser, reason } = req.body;
+
+    if (!reportBy) {
+      res.status(401).json({
+        status_code: 401,
+        message: "Unauthorized",
+      });
+      return;
+    }
+
+    if (!reportUser) {
+      res.status(400).json({
+        status_code: 400,
+        message: "reportUser required",
+      });
+      return;
+    }
+
+    if (reportBy === reportUser) {
+      res.status(400).json({
+        status_code: 400,
+        message: "You cannot report yourself",
+      });
+      return;
+    }
+
+    // 🔍 Check if report already exists
+    const existingReport = await ReportUserModel.findOne({
+      reportBy,
+      reportUser,
+    });
+
+    if (existingReport) {
+      // update reason if user reports again
+      if (reason) existingReport.reason = reason;
+
+      await existingReport.save();
+
+      res.status(200).json({
+        status_code: 200,
+        message: "Report updated successfully",
+      });
+      return;
+    }
+
+    // ✅ Create new report
+    const newReport = new ReportUserModel({
+      reportBy,
+      reportUser,
+      reason,
+    });
+
+    await newReport.save();
+
+    res.status(201).json({
+      status_code: 201,
+      message: "User reported successfully",
+    });
+
+  } catch (error) {
+    console.error("Error in reportUser:", error);
     res.status(500).json({
       status_code: 500,
       message: "Internal Server Error",
