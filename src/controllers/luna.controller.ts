@@ -69,3 +69,25 @@ export const getLunaChats = async (
     });
   }
 };
+
+
+export const clearChat = async (
+  req: AuthenticatedRequest,
+  res: Response
+): Promise<void> => {
+  const userId = req.user?.id;
+
+  try {
+     await LunaModel.deleteMany({ userId });
+    res.status(200).json({
+      status_code: 200,
+      message: "Luna chat cleared successfully"
+    });
+  } catch (error) {
+    console.error("Error in clearChat:", error);
+    res.status(500).json({
+      status_code: 500,
+      message: "Error in clearing Luna chat",
+    });
+  }
+};
