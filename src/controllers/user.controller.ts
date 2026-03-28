@@ -17,6 +17,7 @@ import VerificationMasterModel from "../models/VerificationMaster";
 import VideoCallOrderModel from "../models/VideoCallOrder";
 import { v4 as uuidv4 } from 'uuid';
 import ReportModel from "../models/Report";
+import LunaModel from "../models/Luna";
 
 
 
@@ -604,12 +605,13 @@ export const updateProfile = async (req: AuthenticatedRequest, res: Response): P
 };
 
 
+
 export const reports = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
     const userId = req.user?.id;
-    const { report } = req.body;
+    const { report, userPrompt} = req.body;
 
-    if (!report) {
+    if (!report || !userPrompt) {
       res.status(400).json({
         status_code: 400,
         message: "Missing required fields",
@@ -617,15 +619,64 @@ export const reports = async (req: AuthenticatedRequest, res: Response): Promise
       return;
     }
 
+    // 1️⃣ Save Report
     await ReportModel.create({
       userId,
       reportContent: report,
     });
 
+
+        // 🔹 Get User Details
+    const user = await UserModel.findById(userId).select("name email");
+
+    if (!user) {
+      res.status(404).json({
+        status_code: 404,
+        message: "User not found",
+      });
+      return;
+    }
+
+
+    // 2️⃣ Send Email to Developer
+    const developerEmail = "calmspacenotification@gmail.com"; 
+
+    const htmlTemplate = `
+    <!DOCTYPE html>
+    <html>
+    <body style="font-family: Arial, sans-serif;">
+      <h2 style="color: #333;">🚨 User Report Submitted</h2>
+
+      <p><strong>User Name:</strong> ${user.name}</p>
+      <p><strong>User Prompt:</strong></p>
+      <div style="background:#f4f4f4;padding:10px;border-radius:5px;">
+        ${userPrompt}
+      </div>
+
+      <p><strong>User Report:</strong></p>
+      <div style="background:#ffe6e6;padding:10px;border-radius:5px;">
+        ${report}
+      </div>
+
+      <br/>
+      <p>Regards,<br/>Your App System</p>
+    </body>
+    </html>
+    `;
+
+    await sendCustomEmail(developerEmail, "User Report Alert", htmlTemplate);
+
+    // 3️⃣ Delete AI Chat (based on userId + aiPrompt)
+    await LunaModel.findOneAndDelete({
+      userId,
+      userPrompt,
+    });
+
     res.status(200).json({
       status_code: 200,
-      message: "Report submitted successfully",
+      message: "Report submitted, email sent, and chat deleted successfully",
     });
+
   } catch (error) {
     console.error("Error submitting report:", error);
     res.status(500).json({
@@ -634,4 +685,3 @@ export const reports = async (req: AuthenticatedRequest, res: Response): Promise
     });
   }
 };
-
