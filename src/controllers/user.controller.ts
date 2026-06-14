@@ -400,18 +400,27 @@ export const getUser  = async (req: AuthenticatedRequest, res: Response): Promis
 
 
 
-    const progress = await ProgressBarModel.findOne({ userId }).select("QuestionScore");
+    const progress = await ProgressBarModel.findOne({ userId });
+
+    if (
+      progress?.QuestionScore != null &&
+      progress?.scoreSetAt &&
+      Date.now() - progress.scoreSetAt.getTime() >= 24 * 60 * 60 * 1000
+    ) {
+      progress.QuestionScore = null;
+      progress.scoreSetAt = null;
+
+      await progress.save();
+    }
 
     res.json({
       status_code: 200,
       message: "User data retrieved successfully",
-      user: user,
-      questionScore: progress ? progress.QuestionScore : null,
+      user,
+      questionScore: progress?.QuestionScore ?? null,
       isComplete,
-      adminVerified
+      adminVerified,
     });
-
-    
   } catch (error) {
     console.error('Error in getUser:', error);
     res.json({

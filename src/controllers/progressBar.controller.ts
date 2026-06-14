@@ -24,10 +24,13 @@ export const createProgressBar = async (req: AuthenticatedRequest, res: Response
         }) 
         return;
     }
-    const progressBar = new ProgressBarModel({
-      userId,
-      QuestionScore
-   });
+   const progressBar = new ProgressBarModel({
+        userId,
+        QuestionScore,
+        scoreSetAt: new Date(),
+      });
+
+
     const saveprogressBar = await progressBar.save();
     res.status(201).json(saveprogressBar);
   } catch (error) {
