@@ -6,6 +6,7 @@ import {
 import fetchUser from "../middleware/fetchUser";
 import checkToken from "../middleware/checkToken";
 import checkRole  from "../middleware/checkRoleuser";
+import upload from "../util/upload";
 
 const router = express.Router();
 
@@ -20,7 +21,12 @@ router.post("/user-promt", fetchUser, postUserPromt);
 router.get("/count", getWeeklyUserCounts);
 router.post("/book-appointment", fetchUser, bookAppointment);
 router.get("/appointment", fetchUser, getAppointments)
-router.post("/update-profile", fetchUser, updateProfile);
+router.post(
+  "/update-profile",
+  fetchUser,
+  upload.single("profileImage"),
+  updateProfile
+);
 router.post("/report", fetchUser, reports);
 
 
