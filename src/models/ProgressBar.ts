@@ -5,13 +5,13 @@ export class ProgressBar {
   @prop({ ref: () => User, required: true, unique: true })
   userId!: Ref<User>;
 
-  @prop({ default: null })
+  @prop({ type: () => Number, default: null })
   QuestionScore!: number | null;
 
-  @prop({ default: 100 })
+  @prop({ type: () => Number, default: 100 })
   counselorScore!: number;
 
-  @prop({ default: null })
+  @prop({ type: () => Date, default: null })
   scoreSetAt!: Date | null;
 }
 
