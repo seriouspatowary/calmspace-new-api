@@ -18,7 +18,7 @@ jobs:
           node-version: 18 # Or your preferred version
 
       - name: Install dependencies
-        run: npm install
+        run: npm ci
       - name: Build the app
         run: npm run build
       - name: Restart PM2 process
