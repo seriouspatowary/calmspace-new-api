@@ -18,18 +18,101 @@ import VideoCallOrderModel from "../models/VideoCallOrder";
 import { v4 as uuidv4 } from 'uuid';
 import ReportModel from "../models/Report";
 import LunaModel from "../models/Luna";
+import { uploadBufferToS3 } from "../lib/s3";
 
+import { GetObjectCommand } from "@aws-sdk/client-s3";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
+import { s3Client } from "../lib/s3";
 
 
 const jwtsecret = process.env.JWT_SECRET as string;
 const otpsecret = process.env.OTP_SECRET as string
 
+
+
 interface AuthenticatedRequest extends Request {
   user?: {
     id: string;
   };
+  file?: Express.Multer.File;
 }
+
+export const updateProfile = async (
+  req: AuthenticatedRequest,
+  res: Response
+): Promise<void> => {
+  try {
+    const userId = req.user?.id;
+
+    if (!userId) {
+      res.status(401).json({
+        status_code: 401,
+        message: "Unauthorized",
+      });
+      return;
+    }
+
+    const { name, age, gender } = req.body;
+
+    if (!name || !age || !gender) {
+      res.status(400).json({
+        status_code: 400,
+        message: "Missing Required Fields",
+      });
+      return;
+    }
+
+    const user = await UserModel.findById(userId);
+
+    if (!user) {
+      res.status(404).json({
+        status_code: 404,
+        message: "User not found",
+      });
+      return;
+    }
+
+    let pic = user.pic;
+
+    const file = req.file;
+
+    if (file) {
+      pic = await uploadBufferToS3(
+        file,
+        `users/${userId}/profile`
+      );
+    }
+
+    await UserModel.findByIdAndUpdate(
+      userId,
+      {
+        name,
+        age,
+        gender,
+        ...(file && { pic }),
+      },
+      {
+        new: true,
+      }
+    );
+
+    res.status(200).json({
+      status_code: 200,
+      message: "Profile updated successfully",
+    });
+  } catch (error) {
+    console.error("Error updating profile:", error);
+
+    res.status(500).json({
+      status_code: 500,
+      message: "Error updating profile",
+    });
+  }
+};
+
+
+
 
 
 export const getWeeklyUserCounts = async (req: Request, res: Response): Promise<void> => {
@@ -288,6 +371,9 @@ export const sendOtp = async (req: Request, res: Response): Promise<void> => {
   }
 };
 
+
+
+
 export const verifyOtp = async (req: Request, res: Response): Promise<void> => {
   try {
     const { otp,email } = req.body;
@@ -372,17 +458,35 @@ export const resetPassword = async (req: AuthenticatedRequest, res: Response): P
 
 }
 
-export const getUser  = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+
+
+
+export const getUser = async (
+  req: AuthenticatedRequest,
+  res: Response
+): Promise<void> => {
   try {
+    /* ---------------- AUTH ---------------- */
+
     const userId = req.user?.id;
+
+    if (!userId) {
+      res.status(401).json({
+        status_code: 401,
+        message: "Unauthorized",
+      });
+      return;
+    }
+
+    /* ---------------- USER ---------------- */
 
     const user = await UserModel.findById(userId).select("-password");
 
     if (!user) {
-       res.json({
+      res.status(404).json({
         status_code: 404,
         message: "User Does not exist",
-       });
+      });
       return;
     }
 
@@ -390,22 +494,79 @@ export const getUser  = async (req: AuthenticatedRequest, res: Response): Promis
 
     const isComplete = !!(name && age && gender);
 
-    const verification = await VerificationMasterModel.findOne({ userId });
+    /* ---------------- PROFILE IMAGE ---------------- */
 
-    let adminVerified = false;
+    let profilePic = user.pic;
 
-    if (verification) {
-      adminVerified = verification.adminVerified;
+    const bucketName = process.env.AWS_S3_BUCKET!;
+    const awsRegion = process.env.AWS_REGION!;
+
+    const s3BaseUrl = `https://${bucketName}.s3.${awsRegion}.amazonaws.com`;
+
+    if (user.pic) {
+      let s3Key: string | null = null;
+
+      /*
+       * Case 1:
+       * pic already contains an S3 URL
+       *
+       * https://calmspace-2026-images.s3.ap-south-1.amazonaws.com/users/123/profile/image.jpg
+       */
+      if (user.pic.startsWith(s3BaseUrl)) {
+        s3Key = user.pic.replace(`${s3BaseUrl}/`, "");
+      }
+
+      /*
+       * Case 2:
+       * pic contains only the S3 object key
+       *
+       * users/123/profile/image.jpg
+       */
+      else if (!user.pic.startsWith("http")) {
+        s3Key = user.pic;
+      }
+
+      /*
+       * Generate presigned URL only for our S3 image
+       */
+      if (s3Key) {
+        const command = new GetObjectCommand({
+          Bucket: bucketName,
+          Key: s3Key,
+        });
+
+        profilePic = await getSignedUrl(
+          s3Client,
+          command,
+          {
+            expiresIn: 300, // 5 minutes
+          }
+        );
+      }
     }
 
+    /* ---------------- VERIFICATION ---------------- */
 
+    const verification = await VerificationMasterModel.findOne({
+      userId,
+    });
 
-    const progress = await ProgressBarModel.findOne({ userId });
+    const adminVerified = verification?.adminVerified ?? false;
 
+    /* ---------------- PROGRESS ---------------- */
+
+    const progress = await ProgressBarModel.findOne({
+      userId,
+    });
+
+    /*
+     * Question score expires after 24 hours
+     */
     if (
       progress?.QuestionScore != null &&
       progress?.scoreSetAt &&
-      Date.now() - progress.scoreSetAt.getTime() >= 24 * 60 * 60 * 1000
+      Date.now() - progress.scoreSetAt.getTime() >=
+        24 * 60 * 60 * 1000
     ) {
       progress.QuestionScore = null;
       progress.scoreSetAt = null;
@@ -413,24 +574,32 @@ export const getUser  = async (req: AuthenticatedRequest, res: Response): Promis
       await progress.save();
     }
 
-    res.json({
+    /* ---------------- RESPONSE ---------------- */
+
+    res.status(200).json({
       status_code: 200,
       message: "User data retrieved successfully",
-      user,
+
+      user: {
+        ...user.toObject(),
+        pic: profilePic,
+      },
+
       questionScore: progress?.QuestionScore ?? null,
+
       isComplete,
+
       adminVerified,
     });
   } catch (error) {
-    console.error('Error in getUser:', error);
-    res.json({
+    console.error("Error in getUser:", error);
+
+    res.status(500).json({
       status_code: 500,
-      message: 'Internal Server Error',
+      message: "Internal Server Error",
     });
   }
-
-}
-
+};
 
  export const postUserPromt  = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     const userId = req.user?.id;
@@ -571,47 +740,6 @@ export const getAppointments = async (req: AuthenticatedRequest, res: Response):
 };
 
 
-export const updateProfile = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
-  try {
-    const userId = req.user?.id;
-    const { name, age, gender } = req.body;
-
-    if (!name || !age || !gender) {
-      res.status(400).json({
-        status_code: 400,
-        message:"Missing Required Fields"
-      });
-      return;
-   }
-
-    const user = await UserModel.findById(userId);
-
-    if (!user) {
-      res.status(404).json({
-        status_code: 404,
-        error: 'User not found',
-      });
-      return;
-    }
-
-    const updatedUser = await UserModel.findByIdAndUpdate(
-      userId,
-      { name, age, gender },
-      { new: true }
-    );
-
-    res.status(200).json({
-      status_code: 200,
-      message: 'Profile updated successfully'
-    });
-  } catch (error) {
-    console.error("Error updating profile:", error);
-    res.status(500).json({
-      status_code: 500,
-      message: "Error updating profile",
-    });
-  }
-};
 
 
 

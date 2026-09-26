@@ -56,3 +56,38 @@ export const getBlogs = asyncHandler(
     }
   }
 );
+
+
+export const getBlogById = async (
+  req: Request,
+  res: Response
+): Promise<void> => {
+  try {
+    const { id } = req.params;
+
+    const blog = await Article.findById(id).select(
+      "title author designation imgSrc createdAt category content"
+    );
+
+    if (!blog) {
+      res.status(404).json({
+        status_code: 404,
+        message: "Blog not found",
+      });
+      return;
+    }
+
+    res.status(200).json({
+      status_code: 200,
+      data: blog,
+    });
+  } catch (error) {
+    console.error("Error in getBlogById:", error);
+
+    res.status(500).json({
+      status_code: 500,
+      message: "Internal Server Error",
+    });
+  }
+};
+

@@ -12,6 +12,8 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1141.0",
+    "@aws-sdk/s3-request-presigner": "^3.1141.0",
     "@typegoose/typegoose": "^12.14.0",
     "@types/express": "^5.0.0",
     "@types/socket.io": "^3.0.2",
@@ -23,6 +25,7 @@
     "express-async-handler": "^1.2.0",
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^8.13.2",
+    "multer": "^2.4.0",
     "nodemailer": "^7.0.12",
     "nodemon": "^3.1.9",
     "razorpay": "^2.9.6",
@@ -35,6 +38,7 @@
     "@types/cors": "^2.8.17",
     "@types/jsonwebtoken": "^9.0.9",
     "@types/mongoose": "^5.11.97",
+    "@types/multer": "^2.2.0",
     "@types/nodemailer": "^6.4.17",
     "npm-force-resolutions": "^0.0.10",
     "typescript": "^5.8.2"
