@@ -21,7 +21,7 @@ router.post("/user-promt", fetchUser, postUserPromt);
 router.get("/count", getWeeklyUserCounts);
 router.post("/book-appointment", fetchUser, bookAppointment);
 router.get("/appointment", fetchUser, getAppointments)
-router.post(
+router.patch(
   "/update-profile",
   fetchUser,
   upload.single("profileImage"),
